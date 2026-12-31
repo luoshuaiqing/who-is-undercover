@@ -1,6 +1,7 @@
 import { $, escapeText, icon, showDialog } from './ui.js';
 import { topics, levels, themes } from './word-rules.js';
-import { available, filter, setFilter, loading, message, refill } from './words.js';
+import { feedback } from './refresh.js';
+import { available, filter, setFilter, loading, refill } from './words.js';
 import { planMessage, ready, showOnline, usageLink } from './owner.js';
 
 export function topicPicker() {
@@ -41,22 +42,25 @@ export function editTopics(done) {
     update.onclick = () => {
       manuallyPrepared = JSON.stringify(selection);
       refill(selection);
-      refresh();
+      // On a short phone the status would otherwise be just below the dialog.
+      const dialog = $('dialog');
+      dialog.scrollTop = dialog.scrollHeight;
     };
-    const onStock = () => { if (update.isConnected) refresh(message); };
-    const onSession = () => { if (update.isConnected) refresh(); };
+    const onChange = () => { if (update.isConnected) refresh(); };
     const events = new AbortController();
-    window.addEventListener('inventorychange', onStock, { signal: events.signal });
-    window.addEventListener('sessionchange', onSession, { signal: events.signal });
+    for (const type of ['inventorychange', 'sessionchange', 'offline', 'online']) {
+      window.addEventListener(type, onChange, { signal: events.signal });
+    }
     $('dialog').addEventListener('close', () => events.abort(), { once: true });
   }
 
-  function refresh(note = '') {
+  function refresh() {
     if (update) {
       $('#plan-status').textContent = navigator.onLine ? planMessage() : '离线使用已存题目';
       update.disabled = !ready() || loading;
-      update.textContent = loading ? '备题中…' : '刷新 20 组';
-      response.textContent = note || (ready() ? '保存新条件后向 ChatGPT 备题，剩 5 组时自动补题。' : '');
+      update.textContent = loading ? '刷新中' : '刷新 20 组';
+      update.setAttribute('aria-busy', String(loading));
+      response.innerHTML = feedback(selection) || (ready() ? '保存新条件后向 ChatGPT 备题，剩 5 组时自动补题。' : '');
     }
     document.querySelectorAll('#themes button').forEach((b, i) =>
       b.setAttribute('aria-pressed', i === 0 ? !selection.topics.length : selection.topics.includes(b.textContent)));

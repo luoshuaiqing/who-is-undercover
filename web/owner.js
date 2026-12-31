@@ -28,6 +28,7 @@ const states = {
   search: '当前账号或模型不支持联网搜索',
   service: '暂时无法连接，仍可使用本地题库',
 };
+export function signedIn() { return Boolean(session); }
 export function ready() { return session?.plan === 'ready' && navigator.onLine; }
 export function planMessage(error = session?.plan) {
   return states[error] || (configured && !session ? '请先从首页登录机主账号' : states.service);

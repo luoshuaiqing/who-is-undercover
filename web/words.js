@@ -47,17 +47,17 @@ export function available(selection, onlineOnly = false) {
 export let loading = false;
 export let message = '';
 let pending;
-let activeFilter;
+export let batch;
 export function refill(selection) {
   if (!ready()) return;
   const id = JSON.stringify(selection);
   if (loading) {
-    if (activeFilter === id) return pending;
+    if (batch.key === id) return pending;
     return pending.then(() => {
       if (JSON.stringify(filter) === id && !available(selection, true).length) return refill(selection);
     });
   }
-  activeFilter = id;
+  batch = { key: id, hot: selection.topics.includes('最近热点'), started: Date.now(), added: 0 };
   pending = prepare({ ...selection, topics: [...selection.topics] });
   return pending;
 }
@@ -66,8 +66,10 @@ async function prepare(selection) {
   loading = true;
   message = '';
   window.dispatchEvent(new Event('inventorychange'));
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120000);
   try {
-    const { ok, result } = await call('words', selection);
+    const { ok, result } = await call('words', selection, controller.signal);
     if (!ok) { message = planMessage(result.error); return; }
     const incoming = result.items.filter(validItem);
     const old = new Set(generated.filter(item => item.custom === selection.custom &&
@@ -77,12 +79,14 @@ async function prepare(selection) {
     const fresh = incoming.filter(item => !used.has(key(item)) && !old.has(key(item)));
     if (!fresh.length) { message = planMessage('empty'); return; }
     generated = fresh.concat(generated).slice(0, 500);
-    message = save('undercover.generated', generated)
-      ? '已新增 ' + fresh.length + ' 组' + (fresh.length > 5 ? '，剩 5 组时自动补题' : '，已过滤重复和不合格的题目')
-      : '浏览器存储不可用，本次新题仅限当前页面使用';
+    batch.added = fresh.length;
+    message = '已新增 ' + fresh.length + ' 组';
+    if (fresh.length < 20) message += '，已过滤重复或未通过校验的词对';
+    if (!save('undercover.generated', generated)) message += '。存储不可用，新题仅在当前页面有效';
   } catch {
-    message = planMessage('service');
+    message = controller.signal.aborted ? '等待超时，请检查网络后重试' : planMessage('service');
   } finally {
+    clearTimeout(timeout);
     loading = false;
     window.dispatchEvent(new Event('inventorychange'));
   }
