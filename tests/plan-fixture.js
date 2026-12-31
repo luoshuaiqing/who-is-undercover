@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { server } from './service.js';
 
@@ -13,6 +13,7 @@ export async function planFixture() {
   };
   return {
     env, password,
+    advanceMinute: () => writeFile(join(dir, 'after-minute'), ''),
     async requests() {
       try {
         const log = await readFile(join(dir, 'requests.jsonl'), 'utf8');

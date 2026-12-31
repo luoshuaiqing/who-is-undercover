@@ -104,3 +104,17 @@ slow('开始备题后可以先玩同条件的本地词，收题后不会覆盖�
   await click(page, '开始游戏');
   expect(await readCard(page)).toMatch(/^(星球|卫星)\d+$/);
 });
+const temporary = test.extend({ provider: { LIMIT: 'temporary' } });
+temporary('额度核实暂时失败，一分钟后原页面恢复刷新入口且不自动花费额度', async ({ page, online }) => {
+  await page.clock.install();
+  await click(page, '设置题库');
+  await click(page, '刷新 20 组');
+  await expect(page.locator('dialog')).toContainText('暂时无法核实额度');
+  await expect(button(page, '刷新 20 组')).toBeDisabled();
+  await online.advanceMinute();
+  await page.clock.fastForward(61000);
+  await expect(button(page, '刷新 20 组')).toBeEnabled();
+  expect((await online.requests()).filter(r => r.body)).toHaveLength(1);
+  await click(page, '刷新 20 组');
+  await expect(page.locator('dialog')).toContainText('已新增 20 组');
+});

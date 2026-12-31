@@ -44,8 +44,11 @@ export function editTopics(done) {
       refresh();
     };
     const onStock = () => { if (update.isConnected) refresh(message); };
-    window.addEventListener('inventorychange', onStock);
-    $('dialog').addEventListener('close', () => window.removeEventListener('inventorychange', onStock), { once: true });
+    const onSession = () => { if (update.isConnected) refresh(); };
+    const events = new AbortController();
+    window.addEventListener('inventorychange', onStock, { signal: events.signal });
+    window.addEventListener('sessionchange', onSession, { signal: events.signal });
+    $('dialog').addEventListener('close', () => events.abort(), { once: true });
   }
 
   function refresh(note = '') {

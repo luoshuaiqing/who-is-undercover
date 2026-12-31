@@ -2,6 +2,16 @@ import { $, showDialog } from './ui.js';
 
 let session;
 let configured = false;
+let checkTimer;
+
+function setSession(value) {
+  session = value;
+  clearTimeout(checkTimer);
+  // Recheck availability only. A model call still requires a new game or explicit action.
+  if (session?.plan === 'later') checkTimer = setTimeout(refreshSession, 60000);
+  updateButton();
+  window.dispatchEvent(new Event('sessionchange'));
+}
 
 const states = {
   ready: '使用 ChatGPT 套餐',
@@ -34,11 +44,9 @@ export async function call(path, data, signal) {
   });
   const result = await response.json();
   if (response.status === 401) {
-    session = undefined;
-    updateButton();
+    setSession(undefined);
   } else if (session && ['quota', 'connect', 'unavailable', 'later', 'unconfirmed'].includes(result.error)) {
-    session.plan = result.error;
-    updateButton();
+    setSession({ ...session, plan: result.error });
   }
   return { ok: response.ok, status: response.status, result };
 }
@@ -48,11 +56,10 @@ export async function refreshSession() {
   try {
     const { ok, result } = await call('session');
     configured = ok || result.configured;
-    session = ok ? result : undefined;
+    setSession(ok ? result : undefined);
   } catch {
-    session = undefined;
+    setSession(undefined);
   }
-  updateButton();
 }
 
 export function updateButton() {
@@ -93,9 +100,8 @@ function login() {
         error.textContent = status === 429 ? '尝试过多，请一分钟后再试' : '密码不正确';
         return;
       }
-      session = result;
       if (form.isConnected) dialog.close();
-      updateButton();
+      setSession(result);
     } catch {
       error.textContent = '暂时无法连接，请检查网络';
     } finally {
@@ -127,8 +133,7 @@ async function signOut(action) {
   try {
     const { ok, status } = await call(action, {});
     if (ok || status === 401) {
-      session = undefined;
-      updateButton();
+      setSession(undefined);
       if (error.isConnected) $('dialog').close();
       return;
     }

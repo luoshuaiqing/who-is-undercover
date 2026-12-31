@@ -1,4 +1,5 @@
 // Runs only in isolated test processes. No request can reach a real account.
+import { existsSync } from 'node:fs';
 import { appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
@@ -6,6 +7,11 @@ import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 const { privateKey, publicKey } = await generateKeyPair('RS256');
 const jwk = { ...await exportJWK(publicKey), kid: 'test', alg: 'RS256' };
 const issuer = 'https://auth.openai.com';
+const later = () => existsSync(join(process.env.GAME_DATA_DIR, 'after-minute'));
+if (process.env.LIMIT === 'temporary') {
+  const now = Date.now;
+  Date.now = () => now() + (later() ? 61000 : 0);
+}
 let batches = 0;
 globalThis.fetch = async (input, options) => {
   const url = String(input);
@@ -58,7 +64,10 @@ globalThis.fetch = async (input, options) => {
       const input = JSON.parse(options.body);
       if (input.model !== 'fixture' || input.store !== false || input.stream !== true) throw Error('Wrong request');
       const { topics, level, articles } = JSON.parse(input.input[0].content);
-      if (process.env.LIMIT) {
+      if (process.env.LIMIT === 'temporary' && !later()) {
+        return Response.json({ error: { code: 'subscription_sharing_usage_unavailable' } }, { status: 503 });
+      }
+      if (['stream','http'].includes(process.env.LIMIT)) {
         const error = { code: 'subscription_sharing_usage_limit_exceeded' };
         if (process.env.LIMIT === 'http') return Response.json({ error }, { status: 429 });
         const failed = { type: 'response.failed', response: { error } };
