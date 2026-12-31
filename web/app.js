@@ -1,3 +1,4 @@
+import { topicPicker, editTopics } from './filters.js';
 import { draw } from './words.js';
 import { holdToReveal } from './privacy.js';
 import { $, escapeText, face, icon, showDialog, shuffled } from './ui.js';
@@ -71,6 +72,7 @@ function setup() {
   main.innerHTML = `
     <header>
       <div class="brand"><img src="/cat.svg" alt="">卧底派对</div>
+      <span class="availability">离线可玩</span>
       <button id="help" class="pill">${icon('help')} 玩法</button>
     </header>
     <div class="lobby">
@@ -97,6 +99,7 @@ function setup() {
             <span class="label">${icon('mask')}${whiteboard ? '白板模式' : spyCount === 1 ? '经典模式' : '多人卧底'}</span>
             <span>${whiteboard ? (spyCount > 1 ? (spyCount-1) + ' 卧底 · ' : '') + '1 白板 · ' + (count-spyCount) + ' 平民' : spyCount + ' 名卧底 · ' + (count-spyCount) + ' 名平民'}</span>${icon('right')}
           </button>
+          ${topicPicker()}
         </div>
         <button class="primary" id="start">开始游戏 ${icon('next')}</button>
       </div>
@@ -107,6 +110,7 @@ function setup() {
     <h3>03　投出卧底</h3><p>现场投票后点选出局者。平票时再发言、复投一次。找出所有卧底，平民获胜。卧底人数追平平民时，卧底获胜。</p>`);
   $('#players').onclick = editNames;
   $('#roles').onclick = editRoles;
+  $('#topics').onclick = () => editTopics(setup);
   document.querySelectorAll('.stepper button').forEach((button, i) => {
     button.onclick = () => {
       if (i) {
@@ -126,8 +130,16 @@ let players;
 let pair;
 let currentCard;
 let round;
+let replacement;
 
 function start() {
+  const item = draw();
+  if (!item) {
+    showDialog('当前条件下没有新题', `<p>试试再选几个主题或随机难度。</p>
+      <button class="primary" id="adjust">调整题库</button>`);
+    $('#adjust').onclick = () => { $('dialog').close(); editTopics(setup); };
+    return;
+  }
   const playing = seats.slice(0, count);
   const spies = shuffled(playing).slice(0, spyCount);
   players = playing.map(seat => ({
@@ -135,8 +147,9 @@ function start() {
     spy: spies.includes(seat),
     blank: whiteboard && seat === spies[0],
   }));
-  pair = shuffled(draw());
+  pair = shuffled(item.cards);
   round = 0;
+  replacement = false;
   deal(0);
 }
 
@@ -160,13 +173,30 @@ function deal(index) {
       if (player.blank) return kind === 'word' ? '白板' : '你没有词。听别人描述后再开口，出局时可以猜一次平民词。';
       return pair[Number(player.spy)][kind === 'word' ? 0 : 1];
     },
-    onHide: () => { hint.disabled = next.disabled = false; },
+    onHide: kind => {
+      hint.disabled = next.disabled = false;
+      if (kind === 'meaning' && !player.blank && !$('#replace')) {
+        const button = document.createElement('button');
+        button.className = 'pill';
+        button.id = 'replace';
+        button.textContent = '还是不懂，换题';
+        button.onclick = () => {
+          replacement = true;
+          next.click();
+        };
+        $('.tools').append(button);
+      }
+    },
   });
   next.onclick = () => {
     currentCard.dispose();
     currentCard = undefined;
     if (index+1 < count) deal(index+1);
-    else talk();
+    else if (replacement) {
+      screen('秘密发牌', `<h1>换一组新词</h1><p>上一组已作废，请大家依次重新领词。</p>
+        <button class="primary" id="redeal">重新发牌</button>`);
+      $('#redeal').onclick = start;
+    } else talk();
   };
 }
 
@@ -294,3 +324,18 @@ function end(winner, note = '') {
 }
 
 setup();
+async function prepareOffline() {
+  if (location.protocol === 'file:') return;
+  if (!navigator.serviceWorker) return;
+  try {
+    await navigator.serviceWorker.register('/worker.js');
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+    }
+    document.body.classList.add('offline-ready');
+  } catch {
+    // Keep the current game playable if the browser disallows offline storage.
+  }
+}
+prepareOffline();
