@@ -1,0 +1,32 @@
+npx playwright test tests/refresh.spec.js --grep 内置题 --reporter=line
+Before (5dc2f07)
+    - 已新增 19 组
+    +         已新增 20 组
+    - 已新增 19 组
+    +         已新增 20 组
+  2 failed
+After
+  2 passed (1.3s)
+npm test -- --reporter=line
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3470.026917
+[7/84] [chromium] › tests/refresh.spec.js:8:1 › 手动刷新立刻显示无百分比的等待动画和时间，关掉再打开能看到本次结果
+[15/84] [chromium] › tests/refresh.spec.js:45:1 › 网络失败有明确结果，手动重试后按去重后实际新增数显示
+[19/84] [chromium] › tests/refresh.spec.js:62:1 › 小屏点击后不用滚动即可看见动画、结果和完成按钮
+[22/84] [chromium] › tests/refresh.spec.js:78:1 › 连接长时间没有返回时停止动画，明确超时且不自动重试
+[23/84] [chromium] › tests/refresh.spec.js:100:1 › 关闭弹窗后断网，首页结束计时并告知失败，不重复发送请求
+[26/84] [chromium] › tests/refresh.spec.js:119:1 › 内置题对调顺序后不计入新增，题库和首页显示相同的实际新增数量
+[41/84] [webkit] › tests/refresh.spec.js:8:1 › 手动刷新立刻显示无百分比的等待动画和时间，关掉再打开能看到本次结果
+[42/84] [webkit] › tests/refresh.spec.js:45:1 › 网络失败有明确结果，手动重试后按去重后实际新增数显示
+[47/84] [webkit] › tests/refresh.spec.js:62:1 › 小屏点击后不用滚动即可看见动画、结果和完成按钮
+[49/84] [webkit] › tests/refresh.spec.js:78:1 › 连接长时间没有返回时停止动画，明确超时且不自动重试
+[50/84] [webkit] › tests/refresh.spec.js:100:1 › 关闭弹窗后断网，首页结束计时并告知失败，不重复发送请求
+[54/84] [webkit] › tests/refresh.spec.js:119:1 › 内置题对调顺序后不计入新增，题库和首页显示相同的实际新增数量
+  84 passed (1.0m)
+WebKit: only duplicates -> empty batch message, available remains 6. Custom filter with no matching fallback -> adds 1 and deals. Two explicit requests, no extra model call.
