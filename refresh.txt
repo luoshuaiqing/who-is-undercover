@@ -1,0 +1,20 @@
+npm test -- --reporter=line (isolated server, controlled network)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3371.828458
+[6/58] [chromium] › tests/refresh.spec.js:8:1 › 手动刷新立刻显示无百分比的等待动画和时间，关掉再打开能看到本次结果
+[13/58] [chromium] › tests/refresh.spec.js:45:1 › 网络失败有明确结果，手动重试后按去重后实际新增数显示
+[17/58] [chromium] › tests/refresh.spec.js:62:1 › 小屏点击后不用滚动即可看见动画、结果和完成按钮
+[21/58] [chromium] › tests/refresh.spec.js:78:1 › 连接长时间没有返回时停止动画，明确超时且不自动重试
+[24/58] [chromium] › tests/refresh.spec.js:100:1 › 关闭弹窗后断网，首页结束计时并告知失败，不重复发送请求
+[39/58] [webkit] › tests/refresh.spec.js:8:1 › 手动刷新立刻显示无百分比的等待动画和时间，关掉再打开能看到本次结果
+[43/58] [webkit] › tests/refresh.spec.js:45:1 › 网络失败有明确结果，手动重试后按去重后实际新增数显示
+[45/58] [webkit] › tests/refresh.spec.js:62:1 › 小屏点击后不用滚动即可看见动画、结果和完成按钮
+[47/58] [webkit] › tests/refresh.spec.js:78:1 › 连接长时间没有返回时停止动画，明确超时且不自动重试
+[48/58] [webkit] › tests/refresh.spec.js:100:1 › 关闭弹窗后断网，首页结束计时并告知失败，不重复发送请求
+  58 passed (26.5s)
