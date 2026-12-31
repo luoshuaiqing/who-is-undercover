@@ -1,3 +1,7 @@
+import { normalize, short } from './word-rules.js';
+import { AITable } from './ai.js';
+import { discussion, castVotes } from './discussion.js';
+import { bots, editBots, playerOption, roster, showBots } from './bots.js';
 import { topicPicker, editTopics } from './filters.js';
 import { refreshSession, updateButton, ready, usageLink } from './owner.js';
 import { available, draw, filter, loading, message, refill } from './words.js';
@@ -44,7 +48,7 @@ function editRoles() {
 }
 
 function editNames() {
-  const fields = seats.slice(0, count).map(({ name, pet }, i) =>
+  const fields = seats.slice(0, count - bots.length).map(({ name, pet }, i) =>
     `<label class="person">${face(pet)}<input autocomplete="off" maxlength="10" aria-label="玩家 ${i + 1} 的昵称" value="${escapeText(name)}" placeholder="玩家 ${i + 1}"></label>`);
   showDialog('编辑玩家', `<form>${fields.join('')}<button class="primary">完成</button></form>`);
   $('form').oninput = () => {
@@ -55,7 +59,7 @@ function editNames() {
     const names = new Set();
     for (const [i, field] of [...document.querySelectorAll('form input')].entries()) {
       const name = field.value.trim() || '玩家 ' + (i + 1);
-      if (names.has(name)) {
+      if (names.has(name) || /^AI [1-3] ·/i.test(name) || !short(name.replaceAll('\u200d',''), 10)) {
         field.setCustomValidity('请换一个不同的昵称');
         field.reportValidity();
         return;
@@ -69,6 +73,13 @@ function editNames() {
 }
 
 function setup() {
+  // An AI seat can become human again after its old name has been taken.
+  const taken = new Set();
+  for (const [i, seat] of seats.slice(0, count - bots.length).entries()) {
+    let number = i + 1;
+    while (taken.has(seat.name)) seat.name = '玩家 ' + number++;
+    taken.add(seat.name);
+  }
   main.className = 'home';
   main.innerHTML = `
     <header>
@@ -93,7 +104,7 @@ function setup() {
             </div>
           </div>
           <button id="players" aria-label="编辑玩家">
-            <span class="lineup">${seats.slice(0, count).map(p => face(p.pet)).join('')}</span>
+            <span class="lineup">${roster(seats, count).map(p => p.persona ? `<span class="bot-pet">${face(p.pet)}</span>` : face(p.pet)).join('')}</span>
             <span>${icon('edit')} 改昵称</span>
           </button>
           <button class="line option" aria-label="设置身份" id="roles">
@@ -101,6 +112,7 @@ function setup() {
             <span>${whiteboard ? (spyCount > 1 ? (spyCount-1) + ' 卧底 · ' : '') + '1 白板 · ' + (count-spyCount) + ' 平民' : spyCount + ' 名卧底 · ' + (count-spyCount) + ' 名平民'}</span>${icon('right')}
           </button>
           ${topicPicker()}
+          ${playerOption(count)}
         </div>
         <button class="primary" id="start">开始游戏 ${icon('next')}</button>
         <p id="plan-info"></p>
@@ -108,6 +120,8 @@ function setup() {
     </div>`;
   updateButton();
   showStock();
+  showBots();
+  $('#bots').onclick = () => editBots(seats, count, setup);
   $('#help').onclick = () => showDialog('怎么玩？', `
     <h3>01　传手机看词</h3><p>按座位依次看自己的词。大多数人拿到相同的词，卧底拿到另一个相近的词，白板没有词。</p>
     <h3>02　轮流描述</h3><p>按顺时针描述自己的词，不能直接说出答案。听听谁和大家说的不太一样。</p>
@@ -117,12 +131,8 @@ function setup() {
   $('#topics').onclick = () => editTopics(setup);
   document.querySelectorAll('.stepper button').forEach((button, i) => {
     button.onclick = () => {
-      if (i) {
-        const taken = new Set(seats.slice(0, count).map(p => p.name));
-        let number = count + 1;
-        while (taken.has(seats[count].name)) seats[count].name = '玩家 ' + number++;
-      }
       count += i ? 1 : -1;
+      if (bots.length >= count) bots.pop();
       spyCount = count < 6 ? 1 : 2;
       setup();
     };
@@ -131,13 +141,30 @@ function setup() {
 }
 
 let players;
+let table;
 let pair;
 let review;
 let currentCard;
 let round;
 let replacement;
 
+function needConnection() {
+  if (!bots.length || ready()) return false;
+  showDialog('AI 玩家已暂停', '<p>请检查网络和机主授权，或切换回真人局。</p><button class="primary" id="humans">改玩真人局</button>');
+  $('#humans').onclick = humanGame;
+  return true;
+}
+
+function humanGame() {
+  table?.stop();
+  table = undefined;
+  bots.length = 0;
+  $('dialog').close();
+  setup();
+}
+
 async function start() {
+  if (needConnection()) return;
   if (!ready() || available(filter, true).length) return begin();
   const local = available(filter).length > 0;
   showDialog('正在准备新题', `<p id="waiting">使用 ChatGPT 套餐，每批 20 组。${filter.topics.includes('最近热点') ? '正在联网核实热点，可能需要一两分钟。' : '首次准备通常需要几十秒。'} ${usageLink}</p>
@@ -163,6 +190,7 @@ async function start() {
 }
 
 function begin() {
+  if (needConnection()) return;
   const item = draw();
   if (!item) {
     showDialog('当前条件下没有新题', `<p>试试再选几个主题或随机难度。</p>
@@ -170,7 +198,7 @@ function begin() {
     $('#adjust').onclick = () => { $('dialog').close(); editTopics(setup); };
     return;
   }
-  const playing = seats.slice(0, count);
+  const playing = roster(seats, count);
   const spies = shuffled(playing).slice(0, spyCount);
   players = playing.map(seat => ({
     ...seat,
@@ -178,6 +206,7 @@ function begin() {
     blank: whiteboard && seat === spies[0],
   }));
   pair = shuffled(item.cards);
+  table = bots.length ? new AITable(players, pair, humanGame) : undefined;
   review = item.comment ? `<aside class="afterword">
     <p><b>AI 趣评</b>　${escapeText(item.comment)}</p>
     ${item.news ? `<p>${escapeText(item.news.event)}</p>
@@ -190,16 +219,17 @@ function begin() {
 
 function deal(index) {
   const player = players[index];
-  screen(`秘密发牌　${index+1} / ${count}`, `
+  const recipients = players.filter(p => !p.persona);
+  screen(`秘密发牌　${index+1} / ${recipients.length}`, `
     <h1>请把手机交给 <b>${escapeText(player.name)}</b></h1>
-    <div class="progress">${players.map((p, i) => `<span class="${i === index ? 'current' : i < index ? 'done' : ''}">${face(p.pet)}</span>`).join('')}</div>
+    <div class="progress">${recipients.map((p, i) => `<span class="${i === index ? 'current' : i < index ? 'done' : ''}">${face(p.pet)}</span>`).join('')}</div>
     <button class="card" aria-label="长按翻牌">
       <span class="back"><img src="/cat.svg" alt=""><span>${icon('hand')}长按翻牌</span></span>
       <span class="front"></span>
     </button>
     <p>松手立即隐藏，请独自查看</p>
     <div class="tools"><button class="pill" id="hint" disabled>${icon('bulb')}按住看提示</button></div>
-    <button class="primary" id="next" disabled>${index+1 < count ? '传给下一位' : '开始发言'} ${icon('next')}</button>`);
+    <button class="primary" id="next" disabled>${index+1 < recipients.length ? '传给下一位' : '开始发言'} ${icon('next')}</button>`);
   const next = $('#next');
   const hint = $('#hint');
   currentCard = holdToReveal({
@@ -226,7 +256,7 @@ function deal(index) {
   next.onclick = () => {
     currentCard.dispose();
     currentCard = undefined;
-    if (index+1 < count) deal(index+1);
+    if (index+1 < recipients.length) deal(index+1);
     else if (replacement) {
       screen('秘密发牌', `<h1>换一组新词</h1><p>上一组已作废，请大家依次重新领词。</p>
         <button class="primary" id="redeal">重新发牌</button>`);
@@ -236,6 +266,7 @@ function deal(index) {
 }
 
 function screen(label, content) {
+  table?.stop();
   main.className = 'playing';
   main.innerHTML = `
     <header>
@@ -245,9 +276,13 @@ function screen(label, content) {
     <section class="play"><small>${label}</small>${content}</section>`;
   $('#leave').onclick = () => {
     currentCard?.hide();
+    let resume = table?.hold();
     showDialog('结束本局？', `<p>本局的发言和投票进度会丢失。</p>
         <button class="primary" id="confirm-exit">回到设置</button>`);
+    $('dialog').addEventListener('close', () => resume?.(), { once: true });
     $('#confirm-exit').onclick = () => {
+      resume = undefined;
+      table = undefined;
       currentCard?.dispose();
       currentCard = undefined;
       $('dialog').close();
@@ -272,6 +307,10 @@ function talk() {
   const candidates = remaining.filter(p => round !== 1 || !p.blank);
   const first = remaining.indexOf(candidates[Math.floor(Math.random() * candidates.length)]);
   const order = remaining.slice(first).concat(remaining.slice(0, first));
+  if (table && remaining.some(p => p.persona)) {
+    table.round = round;
+    return discussion({ table, players, order, screen, vote });
+  }
   screen(`第 ${round} 轮 · 轮流描述`, `
     <h1><b>${escapeText(order[0].name)}</b> 先发言</h1>
     <p>顺时针每人说一句，别直接说出秘密词</p>
@@ -282,15 +321,55 @@ function talk() {
 }
 
 function vote(repeat = false) {
-  const remaining = alive();
+  const remaining = Array.isArray(repeat) ? repeat : alive();
+  const voters = alive().filter(p => p.persona);
+  if (!voters.length) return showBallot(repeat, remaining, []);
+  castVotes({ table, voters, candidates: remaining, screen,
+    show: ballots => showBallot(repeat, remaining, ballots) });
+}
+
+function selectTied(remaining) {
+  showDialog('选择平票玩家', `<div class="roster">${remaining.map(p => `<button
+    class="person" aria-label="平票 · ${escapeText(p.name)}" aria-pressed="false">
+    ${face(p.pet)}<span>${escapeText(p.name)}</span></button>`).join('')}</div>
+    <button class="primary" id="debate" disabled>补充发言</button>`);
+  const chosen = new Set();
+  const debate = $('#debate');
+  document.querySelectorAll('dialog .roster button').forEach((button, index) => {
+    button.onclick = () => {
+      const player = remaining[index];
+      if (chosen.has(player)) chosen.delete(player);
+      else chosen.add(player);
+      button.setAttribute('aria-pressed', chosen.has(player));
+      debate.disabled = chosen.size < 2;
+    };
+  });
+  debate.onclick = () => {
+    $('dialog').close();
+    const order = remaining.filter(p => chosen.has(p));
+    table.record('平票，复投范围是' + order.map(p => p.name).join('、'));
+    discussion({ table, players, order, screen, repeat: true, vote: () => vote(order) });
+  };
+}
+
+function showBallot(repeat, remaining, ballots) {
   screen(`第 ${round} 轮 · 线下投票`, `
-    <h1>${repeat ? '平票玩家再描述一次' : '谁最可疑？'}</h1>
-    <p>${repeat ? '平票者之间复投，仍平票则无人出局' : '请点选大家投票决定淘汰的人'}</p>
+    <h1>${repeat ? ballots.length ? '平票复投' : '平票玩家再描述一次' : '谁最可疑？'}</h1>
+    ${ballots.length ? `<div class="ballots"><b>AI 投票</b>
+      ${ballots.map(text => `<p>${escapeText(text)}</p>`).join('')}</div>
+      <p>请把 AI 的票计入现场总票，再点选出局者</p>` :
+      `<p>${repeat ? '平票者之间复投，仍平票则无人出局' : '请点选大家投票决定淘汰的人'}</p>`}
     <div class="roster">${remaining.map(p => `<button class="person" aria-pressed="false">${face(p.pet)}
       <span>${escapeText(p.name)}</span></button>`).join('')}</div>
     <button id="eliminate" class="primary" disabled>确认淘汰</button>
     <button id="tie" class="pill">${repeat ? '再次平票' : '平票'}</button>`);
-  $('#tie').onclick = repeat ? talk : () => vote(true);
+  $('#tie').onclick = () => {
+    if (repeat) {
+      table?.record('再次平票，本轮无人出局');
+      talk();
+    } else if (ballots.length) selectTied(remaining);
+    else vote(true);
+  };
   const confirm = $('#eliminate');
   document.querySelectorAll('.roster button').forEach((button, i) => {
     button.onclick = () => {
@@ -304,6 +383,7 @@ function vote(repeat = false) {
 
 function eliminate(player) {
   player.out = true;
+  table?.record(player.name + ' 出局，身份为' + role(player));
   if (player.blank) return guess(player);
   const winner = result();
   screen(`第 ${round} 轮 · 身份揭晓`, `<div class="leaving">${face(player.pet)}</div>
@@ -314,6 +394,17 @@ function eliminate(player) {
 }
 
 function guess(player) {
+  if (player.persona) {
+    screen(`第 ${round} 轮 · 白板出局`, `
+      <div class="leaving">${face(player.pet)}</div>
+      <h1>${escapeText(player.name)} 正在猜词</h1>
+      <p>白板只有一次翻盘机会</p>`);
+    return table.run(async signal => {
+      const { guess } = await table.ask(player, 'guess', signal);
+      signal.throwIfAborted();
+      finishGuess(guess);
+    });
+  }
   screen(`第 ${round} 轮 · 白板出局`, `
     <div class="leaving">${face(player.pet)}</div>
     <h1><b>${escapeText(player.name)}</b> 的翻盘机会</h1>
@@ -322,18 +413,21 @@ function guess(player) {
       <input aria-label="猜平民词" placeholder="你猜是什么词？" autocomplete="off" autocorrect="off" spellcheck="false" required maxlength="64">
       <button class="primary">提交猜词</button>
     </form>`);
-  const normalize = text => text.normalize('NFKC').replace(/\s/g, '').toLowerCase();
   $('#guess').onsubmit = event => {
     event.preventDefault();
-    const answer = normalize($('#guess input').value);
-    if (!answer) return;
-    if (answer === normalize(pair[0][0])) return end('卧底', '白板猜中平民词，成功翻盘');
-    const winner = result();
-    if (winner) return end(winner, '白板未猜中平民词');
-    screen('白板出局', `<h1>没有猜中</h1><p>游戏继续，秘密词将在终局揭晓</p>
-      <button class="primary" id="advance">进入下一轮 ${icon('next')}</button>`);
-    $('#advance').onclick = talk;
+    finishGuess($('#guess input').value);
   };
+}
+
+function finishGuess(answer) {
+  if (!normalize(answer)) return;
+  if (normalize(answer) === normalize(pair[0][0])) return end('卧底', '白板猜中平民词，成功翻盘');
+  const winner = result();
+  if (winner) return end(winner, '白板未猜中平民词');
+  table?.record('白板未猜中平民词');
+  screen('白板出局', `<h1>没有猜中</h1><p>游戏继续，秘密词将在终局揭晓</p>
+    <button class="primary" id="advance">进入下一轮 ${icon('next')}</button>`);
+  $('#advance').onclick = talk;
 }
 
 function result() {
@@ -343,6 +437,8 @@ function result() {
 }
 
 function end(winner, note = '') {
+  table?.stop();
+  table = undefined;
   main.innerHTML = `<section class="play">
     <small>✦　第 ${round} 轮 · 终局揭晓　✦</small>
     <h1 class="victory">${winner}阵营获胜</h1>
@@ -367,6 +463,7 @@ function showStock() {
 }
 
 window.addEventListener('inventorychange', showStock);
+window.addEventListener('sessionchange', showBots);
 setup();
 async function prepareOffline() {
   if (location.protocol === 'file:') return;

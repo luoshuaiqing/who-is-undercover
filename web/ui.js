@@ -3,6 +3,7 @@ export const escapeText = text => String(text).replaceAll('&', '&amp;').replaceA
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 const icons = {
+  bot: 'M12 3V7M5 8Q2 8 2 12V17Q2 21 6 21H18Q22 21 22 17V12Q22 8 19 8ZM8 13V15M16 13V15M10 18H14',
   book: 'M3 4h6q3 0 3 3 0-3 3-3h6v15h-6q-3 0-3 2 0-2-3-2H3zM12 7v14',
   mask: 'M3 7Q8 5 12 8Q16 5 21 7Q23 22 12 16Q1 22 3 7ZM7 11l2 1M17 11l-2 1',
   right: 'M9 6l6 6-6 6',

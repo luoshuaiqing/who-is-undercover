@@ -32,3 +32,15 @@ export async function eliminate(page, index) {
   await click(page, '玩家 ' + (index + 1));
   await click(page, '确认淘汰');
 }
+
+export async function addBots(page, count) {
+  await click(page, 'AI 玩家');
+  for (let i=0; i<count; i++) await click(page, '增加 AI');
+  await click(page, '完成');
+}
+
+export async function playerCalls(online, action) {
+  const calls = (await online.requests()).filter(r => r.body)
+    .map(r => JSON.parse(r.body.input[0].content));
+  return calls.filter(call => call.action === action);
+}
