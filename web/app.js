@@ -6,6 +6,40 @@ const main = $('main');
 const pets = shuffled([0, 1, 2, 3, 4, 5, 6, 7]);
 const seats = pets.map((pet, i) => ({ pet, name: '玩家 ' + (i + 1) }));
 let count = 4;
+let spyCount = 1;
+let whiteboard = false;
+
+function editRoles() {
+  let total = spyCount;
+  showDialog('设置身份', `
+    <div class="line">
+      <strong>卧底阵营</strong>
+      <div class="stepper">
+        <button class="round" aria-label="减少卧底">${icon('minus')}</button>
+        <strong id="total"></strong>
+        <button class="round" aria-label="增加卧底">${icon('plus')}</button>
+      </div>
+    </div>
+    <p>共 ${count} 人，最多可设 ${Math.floor((count-1)/2)} 名卧底。<br>更改玩家人数时，自动恢复推荐人数。</p>
+    <label class="line"><strong>白板模式</strong><input type="checkbox" id="blank" ${whiteboard ? 'checked' : ''}></label>
+    <p>一名卧底改为白板，没有秘密词。第一轮不会先发言，出局时猜中平民词就能翻盘。</p>
+    <button class="primary" id="save-roles">完成</button>`);
+  const [less, more] = document.querySelectorAll('dialog .stepper button');
+  function refresh() {
+    $('#total').textContent = total;
+    less.disabled = total === 1;
+    more.disabled = (total + 1) * 2 >= count;
+  }
+  less.onclick = () => { total--; refresh(); };
+  more.onclick = () => { total++; refresh(); };
+  refresh();
+  $('#save-roles').onclick = () => {
+    spyCount = total;
+    whiteboard = $('#blank').checked;
+    $('dialog').close();
+    setup();
+  };
+}
 
 function editNames() {
   const fields = seats.slice(0, count).map(({ name, pet }, i) =>
@@ -59,16 +93,20 @@ function setup() {
             <span class="lineup">${seats.slice(0, count).map(p => face(p.pet)).join('')}</span>
             <span>${icon('edit')} 改昵称</span>
           </button>
-          <div class="line"><div class="label">经典模式</div><span>1 名卧底 · ${count-1} 名平民</span></div>
+          <button class="line option" aria-label="设置身份" id="roles">
+            <span class="label">${icon('mask')}${whiteboard ? '白板模式' : spyCount === 1 ? '经典模式' : '多人卧底'}</span>
+            <span>${whiteboard ? (spyCount > 1 ? (spyCount-1) + ' 卧底 · ' : '') + '1 白板 · ' + (count-spyCount) + ' 平民' : spyCount + ' 名卧底 · ' + (count-spyCount) + ' 名平民'}</span>${icon('right')}
+          </button>
         </div>
         <button class="primary" id="start">开始游戏 ${icon('next')}</button>
       </div>
     </div>`;
   $('#help').onclick = () => showDialog('怎么玩？', `
-    <h3>01　传手机看词</h3><p>按座位依次看自己的词。大多数人拿到相同的词，卧底拿到另一个相近的词。</p>
+    <h3>01　传手机看词</h3><p>按座位依次看自己的词。大多数人拿到相同的词，卧底拿到另一个相近的词，白板没有词。</p>
     <h3>02　轮流描述</h3><p>按顺时针描述自己的词，不能直接说出答案。听听谁和大家说的不太一样。</p>
     <h3>03　投出卧底</h3><p>现场投票后点选出局者。平票时再发言、复投一次。找出所有卧底，平民获胜。卧底人数追平平民时，卧底获胜。</p>`);
   $('#players').onclick = editNames;
+  $('#roles').onclick = editRoles;
   document.querySelectorAll('.stepper button').forEach((button, i) => {
     button.onclick = () => {
       if (i) {
@@ -77,6 +115,7 @@ function setup() {
         while (taken.has(seats[count].name)) seats[count].name = '玩家 ' + number++;
       }
       count += i ? 1 : -1;
+      spyCount = count < 6 ? 1 : 2;
       setup();
     };
   });
@@ -89,8 +128,13 @@ let currentCard;
 let round;
 
 function start() {
-  const spy = Math.floor(Math.random() * count);
-  players = seats.slice(0, count).map((seat, i) => ({ ...seat, spy: i === spy }));
+  const playing = seats.slice(0, count);
+  const spies = shuffled(playing).slice(0, spyCount);
+  players = playing.map(seat => ({
+    ...seat,
+    spy: spies.includes(seat),
+    blank: whiteboard && seat === spies[0],
+  }));
   pair = shuffled(draw());
   round = 0;
   deal(0);
@@ -112,7 +156,10 @@ function deal(index) {
   const hint = $('#hint');
   currentCard = holdToReveal({
     card: $('.card'), hint,
-    value: kind => pair[Number(player.spy)][kind === 'word' ? 0 : 1],
+    value: kind => {
+      if (player.blank) return kind === 'word' ? '白板' : '你没有词。听别人描述后再开口，出局时可以猜一次平民词。';
+      return pair[Number(player.spy)][kind === 'word' ? 0 : 1];
+    },
     onHide: () => { hint.disabled = next.disabled = false; },
   });
   next.onclick = () => {
@@ -150,13 +197,15 @@ function alive() {
 }
 
 function role(player) {
+  if (player.blank) return '白板';
   return player.spy ? '卧底' : '平民';
 }
 
 function talk() {
   round++;
   const remaining = alive();
-  const first = Math.floor(Math.random() * remaining.length);
+  const candidates = remaining.filter(p => round !== 1 || !p.blank);
+  const first = remaining.indexOf(candidates[Math.floor(Math.random() * candidates.length)]);
   const order = remaining.slice(first).concat(remaining.slice(0, first));
   screen(`第 ${round} 轮 · 轮流描述`, `
     <h1><b>${escapeText(order[0].name)}</b> 先发言</h1>
@@ -190,6 +239,7 @@ function vote(repeat = false) {
 
 function eliminate(player) {
   player.out = true;
+  if (player.blank) return guess(player);
   const winner = result();
   screen(`第 ${round} 轮 · 身份揭晓`, `<div class="leaving">${face(player.pet)}</div>
     <h1>${escapeText(player.name)} 是 <b>${role(player)}</b></h1>
@@ -198,19 +248,43 @@ function eliminate(player) {
   $('#advance').onclick = winner ? () => end(winner) : talk;
 }
 
+function guess(player) {
+  screen(`第 ${round} 轮 · 白板出局`, `
+    <div class="leaving">${face(player.pet)}</div>
+    <h1><b>${escapeText(player.name)}</b> 的翻盘机会</h1>
+    <p>请白板输入平民词，只有一次机会。<br>忽略空格和英文大小写。</p>
+    <form id="guess">
+      <input aria-label="猜平民词" placeholder="你猜是什么词？" autocomplete="off" autocorrect="off" spellcheck="false" required maxlength="64">
+      <button class="primary">提交猜词</button>
+    </form>`);
+  const normalize = text => text.normalize('NFKC').replace(/\s/g, '').toLowerCase();
+  $('#guess').onsubmit = event => {
+    event.preventDefault();
+    const answer = normalize($('#guess input').value);
+    if (!answer) return;
+    if (answer === normalize(pair[0][0])) return end('卧底', '白板猜中平民词，成功翻盘');
+    const winner = result();
+    if (winner) return end(winner, '白板未猜中平民词');
+    screen('白板出局', `<h1>没有猜中</h1><p>游戏继续，秘密词将在终局揭晓</p>
+      <button class="primary" id="advance">进入下一轮 ${icon('next')}</button>`);
+    $('#advance').onclick = talk;
+  };
+}
+
 function result() {
   const spies = alive().filter(p => p.spy).length;
   if (!spies) return '平民';
   if (spies * 2 >= alive().length) return '卧底';
 }
 
-function end(winner) {
+function end(winner, note = '') {
   main.innerHTML = `<section class="play">
     <small>✦　第 ${round} 轮 · 终局揭晓　✦</small>
     <h1 class="victory">${winner}阵营获胜</h1>
+    ${note ? `<p>${note}</p>` : ''}
     <ul class="roster">${players.map(p => `<li class="person ${p.out ? 'out' : ''}">${face(p.pet)}
       <span>${escapeText(p.name)}<em>${role(p)}${p.out ? ' · 已出局' : ''}</em></span>
-      <b>${escapeText(pair[Number(p.spy)][0])}</b></li>`).join('')}</ul>
+      <b>${p.blank ? '无词' : escapeText(pair[Number(p.spy)][0])}</b></li>`).join('')}</ul>
     <button id="again" class="primary">再来一局 ${icon('next')}</button>
     <button id="setup" class="pill">回到设置</button>
   </section>`;

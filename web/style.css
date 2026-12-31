@@ -76,7 +76,16 @@ small { color: var(--lilac); font-weight: 700; font-size: 13px; letter-spacing: 
 }
 .line { min-height: 64px; }
 .line>span, #players { font-size: 14px; color: var(--muted); }
-.label { font-weight: 700; }
+.label, .line>.label { color: #fcf9ff; font-size: 16px; font-weight: 700; }
+.option { width: 100%; gap: 5px; }
+.option .label { margin-right: auto; }
+.option>span:not(.label) { font-weight: 500; }
+.option>.icon { color: var(--muted); width: 16px; }
+dialog .primary { margin-top: 20px; }
+@media (max-width: 360px) {
+  .panel { padding-inline: 13px; }
+  .option>span:not(.label) { font-size: 12px; }
+}
 .label .icon { color: var(--lilac); }
 .stepper strong { min-width: 30px; font-size: 23px; }
 .stepper button { background: #a180ff21; color: #dbc9ff; }
@@ -102,6 +111,8 @@ dialog::backdrop { background: #060411ce; }
 body:has(dialog[open]) { overflow: hidden; }
 .person { margin-top: 10px; }
 input { min-width: 0; flex: 1; font-size: 16px; background: #130e25; border: 1px solid #48395d; border-radius: 12px; padding: 10px; }
+input[type=checkbox] { flex: none; width: 24px; height: 24px; accent-color: var(--lilac); }
+#guess, #guess input { width: 100%; }
 .play { justify-content: center; align-items: center; gap: 16px; }
 .card {
   position: relative; border-radius: 26px; width: min(74vw, 300px, 36svh); aspect-ratio: .8;
