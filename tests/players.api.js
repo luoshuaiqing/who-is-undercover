@@ -89,3 +89,13 @@ test('非法动作不能被自动转换为描述任务', async t => {
   assert.equal((await app.play({ ...view, action: {} })).status, 400);
   assert.deepEqual(await app.requests(), []);
 });
+
+test('自动发言和决策使用明确的返回格式，即使模型通常直接回复口语', async t => {
+  const app = await setup(t, { NATURAL_REPLY: 'yes' });
+  for (const action of ['describe', 'discuss', 'vote', 'guess']) {
+    const result = await app.play({ ...view, card: { blank: true }, action, candidates: [2] });
+    assert.equal(result.status, 200, action);
+    const reply = await result.json();
+    assert.deepEqual(Object.keys(reply), [['describe','discuss'].includes(action) ? 'text' : action]);
+  }
+});

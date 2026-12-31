@@ -24,6 +24,7 @@ export async function receive(page, count) {
     cards.push(await readCard(page));
     await click(page, i+1 === count ? '开始发言' : '传给下一位');
   }
+  if (await button(page, '文字模式').isVisible()) await click(page, '文字模式');
   return cards;
 }
 
