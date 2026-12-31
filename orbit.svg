@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 238">
+  <defs>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#cbacff"/><stop offset="1" stop-color="#6136a4"/>
+    </linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#7646cf"/><stop offset="1" stop-color="#241546"/>
+    </linearGradient>
+    <linearGradient id="moon" x1=".3" y1="0" x2=".7" y2="1">
+      <stop stop-color="#fff5ba"/><stop offset="1" stop-color="#ff9045"/>
+    </linearGradient>
+    <path id="flash" d="M0-14Q1-1 11 0Q1 1 0 14Q-1 1-11 0Q-1-1 0-14" fill="currentColor"/>
+    <g id="card"><rect x="-36" y="-53" width="72" height="106" rx="10" fill="url(#c)" stroke="url(#edge)" stroke-width="2"/>
+      <rect x="-30" y="-47" width="60" height="94" rx="7" fill="none" stroke="#e6cdff" opacity=".36"/>
+      <path d="M0-36L24 0L0 36L-24 0Z" fill="none" stroke="#e6cdff" opacity=".42"/>
+      <use href="#flash" color="#e0cbff" transform="scale(1.45)"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="#af85ff">
+    <circle cx="220" cy="126" r="116" opacity=".19"/>
+    <circle cx="220" cy="126" r="106" stroke-dasharray="1 7" opacity=".7"/>
+    <ellipse cx="220" cy="139" rx="194" ry="49" transform="rotate(-12 220 139)" opacity=".45"/>
+    <ellipse cx="220" cy="138" rx="181" ry="55" transform="rotate(16 220 138)" opacity=".2"/>
+  </g>
+  <circle cx="220" cy="128" r="94" fill="url(#moon)"/>
+  <use href="#card" transform="translate(117 144) rotate(-25)"/>
+  <use href="#card" transform="translate(325 132) rotate(27)"/>
+  <g color="#ffcb76">
+    <use href="#flash" x="83" y="80"/><use href="#flash" x="347" y="57"/>
+    <use href="#flash" transform="translate(374 163) scale(.72)"/><circle cx="307" cy="30" r="2.5" fill="currentColor"/>
+    <circle cx="54" cy="147" r="3" fill="currentColor"/>
+  </g>
+  <g color="#e9dbff">
+    <use href="#flash" transform="translate(148 34) scale(.62)"/>
+    <use href="#flash" transform="translate(318 190) scale(.8)"/>
+    <use href="#flash" transform="translate(55 109) scale(.5)"/>
+    <circle cx="105" cy="54" r="2" fill="currentColor"/><circle cx="397" cy="117" r="2" fill="currentColor"/>
+  </g>
+</svg>

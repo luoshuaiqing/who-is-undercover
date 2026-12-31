@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "谁是卧底",
+  "short_name": "谁是卧底",
+  "lang": "zh-CN",
+  "display": "standalone",
+  "background_color": "#100d20",
+  "theme_color": "#100d20",
+  "start_url": "./",
+  "icons": [
+    { "src": "./icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "./icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}
