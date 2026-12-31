@@ -231,3 +231,42 @@ dialog:has(.online) h3 { margin-top: 16px; }
   #plan-info:not(:empty) { margin-top: 5px; }
   dialog:has(.online) { max-height: 91svh; padding: 16px; }
 }
+#bots[hidden] { display: none; }
+.bot-note { margin-top: 17px; }
+select { min-height: 44px; font: inherit; border: 1px solid #584078; color: #fff; background: #312449; border-radius: 12px; padding: 0 9px; }
+.person select { margin-left: auto; }
+.bot-pet { display: inline-flex; position: relative; }
+.bot-pet::after {
+  content: "AI"; background: #723ee4; border-radius: 7px; padding: 0 3px;
+  font-size: 9px; color: #fff; font-weight: bold; position: absolute; bottom: -4px; right: -2px;
+}
+.home:has(#bots:not([hidden])) .hero { margin-bottom: 18px; }
+.home:has(#bots:not([hidden])) .art { width: min(95%, 40svh); }
+@media (max-height: 680px) {
+  .home:has(#bots:not([hidden])) .art { width: min(76%, 29svh); }
+  .home:has(#bots:not([hidden])) .hero p { display: none; }
+  .home:has(#bots:not([hidden])) .hero h1 { font-size: 40px; }
+}
+.sequence { display: flex; align-items: center; justify-content: center; gap: min(2vw, 10px); }
+.sequence .pet { width: min(8vw, 42px); height: auto; }
+.sequence span { display: flex; position: relative; }
+.sequence .current { transform: translateY(-4px); }
+.sequence .current::after { content: ''; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); left: calc(50% - 3px); bottom: -9px; }
+.sequence .done { opacity: .5; }
+#turn { min-height: 68px; }
+#turn p { margin-top: 5px; }
+#captions, #controls, .ballots { width: 100%; }
+#captions { overflow: auto; overscroll-behavior: contain; max-height: min(41svh, 410px); display: grid; gap: 10px; }
+#captions:empty { min-height: 95px; display: grid; place-content: center; }
+#captions:empty::before { content: '公开发言会显示在这里'; color: var(--muted); font-size: 14px; }
+.caption, .ballots { border-radius: 18px; background: var(--panel); border: 1px solid var(--edge); padding: 12px 14px; text-align: left; }
+.caption { display: flex; gap: 12px; }
+.caption strong { font-size: 13px; color: var(--muted); }
+.caption p { font-size: 16px; color: white; }
+.caption.synthetic { background: linear-gradient(120deg,#422d71,#2d2049); }
+.caption.synthetic strong, .ballots b { color: #ffcb97; }
+.caption .pet { width: 34px; height: 34px; flex-shrink: 0; }
+#line-form { width: 100%; display: flex; gap: 10px; align-items: center; }
+#line-form button { height: 46px; }
+#controls .primary { margin-top: 12px; }
+.ballots p { color: #eee5ff; }

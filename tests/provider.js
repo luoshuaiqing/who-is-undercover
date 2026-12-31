@@ -73,6 +73,17 @@ globalThis.fetch = async (input, options) => {
         const failed = { type: 'response.failed', response: { error } };
         return new Response('data: {"type":"response.output_text.delta","delta":"部分"}\r\n\r\ndata: ' + JSON.stringify(failed) + '\r\n\r\n');
       }
+      const context = JSON.parse(input.input[0].content);
+      if (context.action) {
+        if (process.env.SLOW_PLAYER) await new Promise(resolve => setTimeout(resolve, 650));
+        const data = { text: '我总觉得这东西跟夜空有关。' };
+        if (context.action === 'discuss') data.text = '刚才提到的颜色倒挺有意思。';
+        if (context.action === 'vote') data.vote = process.env.INVALID_VOTE ? context.self : context.candidates?.[0];
+        if (context.action === 'guess') data.guess = process.env.GUESS || '北极星';
+        if (process.env.LEAK) data.text = '就是 ' + context.card.word + '！';
+        const output = [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(data) }] }];
+        return new Response('data: ' + JSON.stringify({ type: 'response.completed', response: { output } }) + '\n\n');
+      }
       if (process.env.SLOW_WORDS) await new Promise(resolve => setTimeout(resolve, 1700));
       const offset = input.tools ? 0 : 20 * batches++;
       const items = Array.from({ length: 20 }, (_, n) => ({

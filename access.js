@@ -1,4 +1,5 @@
 import { generate } from './deck.js';
+import { play } from './player.js';
 import { planStatus, Unavailable } from './plan.js';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 
@@ -99,6 +100,9 @@ export async function api(request, response, path) {
   }
   if (!sessions.has(token)) return json(response, 401, { configured: Boolean(password) });
   if (request.method === 'GET' && path === '/api/session') return json(response, 200, { plan: await planStatus() });
+  if (request.method === 'POST' && path === '/api/player') {
+    return runJob(request, response, token, path, play);
+  }
   if (request.method === 'POST' && path === '/api/words') {
     return runJob(request, response, token, path, async (data, signal) => ({ items: await generate(data, signal) }));
   }
