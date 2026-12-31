@@ -2,13 +2,19 @@
   "name": "who-is-undercover",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server.js",
     "test": "npm run test:api && playwright test",
-    "test:api": "node --test tests/*.api.js"
+    "test:api": "node --test tests/*.api.js",
+    "chatgpt": "node account.js"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
   }
 }

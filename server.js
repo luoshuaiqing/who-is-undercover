@@ -34,9 +34,9 @@ createServer((request, response) => {
     return;
   }
   const file = path === '/' ? '/index.html' : path;
-  if (request.method === 'GET' && files.has(file)) {
+  if (['GET', 'HEAD'].includes(request.method) && files.has(file)) {
     response.writeHead(200, { 'Content-Type': types[extname(file)], 'Cache-Control': 'no-cache' });
-    response.end(files.get(file));
+    response.end(request.method === 'HEAD' ? undefined : files.get(file));
     return;
   }
   response.writeHead(404).end();

@@ -1,6 +1,6 @@
 import { topicPicker, editTopics } from './filters.js';
-import { refreshSession, updateButton } from './owner.js';
-import { draw } from './words.js';
+import { refreshSession, updateButton, ready, usageLink } from './owner.js';
+import { available, draw, filter, loading, message, refill } from './words.js';
 import { holdToReveal } from './privacy.js';
 import { $, escapeText, face, icon, showDialog, shuffled } from './ui.js';
 
@@ -103,9 +103,11 @@ function setup() {
           ${topicPicker()}
         </div>
         <button class="primary" id="start">开始游戏 ${icon('next')}</button>
+        <p id="plan-info"></p>
       </div>
     </div>`;
   updateButton();
+  showStock();
   $('#help').onclick = () => showDialog('怎么玩？', `
     <h3>01　传手机看词</h3><p>按座位依次看自己的词。大多数人拿到相同的词，卧底拿到另一个相近的词，白板没有词。</p>
     <h3>02　轮流描述</h3><p>按顺时针描述自己的词，不能直接说出答案。听听谁和大家说的不太一样。</p>
@@ -130,11 +132,37 @@ function setup() {
 
 let players;
 let pair;
+let review;
 let currentCard;
 let round;
 let replacement;
 
-function start() {
+async function start() {
+  if (!ready() || available(filter, true).length) return begin();
+  const local = available(filter).length > 0;
+  showDialog('正在准备新题', `<p id="waiting">使用 ChatGPT 套餐，每批 20 组。${filter.topics.includes('最近热点') ? '正在联网核实热点，可能需要一两分钟。' : '首次准备通常需要几十秒。'} ${usageLink}</p>
+    ${local ? '<button class="primary" id="local">先用本地题库</button>' : ''}`);
+  const waiting = $('#waiting');
+  const dialog = $('dialog');
+  if (local) $('#local').onclick = () => { dialog.close(); begin(); };
+  await refill(filter);
+  if (!dialog.open || !waiting.isConnected) return;
+  if (available(filter, true).length) {
+    dialog.close();
+    begin();
+    return;
+  }
+  $('dialog h2').textContent = '暂时没有新题';
+  waiting.textContent = message;
+  waiting.insertAdjacentHTML('beforeend', '　' + usageLink);
+  const retry = document.createElement('button');
+  retry.className = 'pill';
+  retry.textContent = '调整题库';
+  retry.onclick = () => { dialog.close(); editTopics(setup); };
+  dialog.append(retry);
+}
+
+function begin() {
   const item = draw();
   if (!item) {
     showDialog('当前条件下没有新题', `<p>试试再选几个主题或随机难度。</p>
@@ -150,6 +178,11 @@ function start() {
     blank: whiteboard && seat === spies[0],
   }));
   pair = shuffled(item.cards);
+  review = item.comment ? `<aside class="afterword">
+    <p><b>AI 趣评</b>　${escapeText(item.comment)}</p>
+    ${item.news ? `<p>${escapeText(item.news.event)}</p>
+      <a rel="noopener noreferrer" target="_blank" href="${escapeText(item.news.source)}">${item.news.date} · ${escapeText(new URL(item.news.source).hostname)} ↗</a>` : ''}
+  </aside>` : '';
   round = 0;
   replacement = false;
   deal(0);
@@ -317,6 +350,7 @@ function end(winner, note = '') {
     <ul class="roster">${players.map(p => `<li class="person ${p.out ? 'out' : ''}">${face(p.pet)}
       <span>${escapeText(p.name)}<em>${role(p)}${p.out ? ' · 已出局' : ''}</em></span>
       <b>${p.blank ? '无词' : escapeText(pair[Number(p.spy)][0])}</b></li>`).join('')}</ul>
+    ${review}
     <button id="again" class="primary">再来一局 ${icon('next')}</button>
     <button id="setup" class="pill">回到设置</button>
   </section>`;
@@ -325,6 +359,14 @@ function end(winner, note = '') {
   window.scrollTo(0, 0);
 }
 
+function showStock() {
+  const notice = $('#plan-info');
+  if (!notice || !ready()) return;
+  if (loading) notice.textContent = 'ChatGPT 备题中 · 可以先玩现有题目';
+  else if (message) notice.textContent = message;
+}
+
+window.addEventListener('inventorychange', showStock);
 setup();
 async function prepareOffline() {
   if (location.protocol === 'file:') return;

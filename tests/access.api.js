@@ -65,3 +65,15 @@ test('经 HTTPS 代理访问时只发 Secure Cookie', async t => {
   });
   assert.ok(cookie?.includes('; Secure'));
 });
+test('公开入口支持 HTTPS 健康检查，服务端代码与机主凭证不对外提供', async t => {
+  const { url, stop } = await server();
+  t.after(stop);
+  for (const path of ['/', '/app.js', '/worker.js']) {
+    const response = await request(url, path, { method: 'HEAD' });
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), '');
+  }
+  for (const path of ['/account.json','/host.json','/account.js','/credentials.js','/package.json','/tests/provider.js']) {
+    assert.equal((await request(url, path)).status, 404);
+  }
+});

@@ -1,3 +1,5 @@
+import { generate } from './deck.js';
+import { planStatus, Unavailable } from './plan.js';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 
 export function json(response, status, data = {}) {
@@ -21,6 +23,33 @@ export async function body(request) {
 }
 
 const sessions = new Map();
+const jobs = new Map();
+function forget(id) {
+  sessions.delete(id);
+  for (const job of jobs.values()) if (job.token === id) job.abort.abort();
+}
+
+async function runJob(request, response, token, path, operation) {
+  const data = await body(request);
+  const left = (sessions.get(token) || 0) - Date.now();
+  if (left <= 0) return json(response, 401);
+  if (jobs.has(path)) return json(response, 409, { error: 'busy' });
+  const abort = new AbortController();
+  jobs.set(path, { token, abort });
+  response.once('close', () => abort.abort());
+  const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(Math.min(left, 2147483647))]);
+  try {
+    const result = await operation(data, signal);
+    if (signal.aborted) return json(response, 401);
+    return json(response, 200, result);
+  } catch (error) {
+    if (signal.aborted) return json(response, 401);
+    if (error instanceof Unavailable) return json(response, error.status, { error: error.message });
+    return json(response, 502, { error: 'service' });
+  } finally {
+    jobs.delete(path);
+  }
+}
 const password = process.env.GAME_PASSWORD;
 const publicOrigin = process.env.GAME_ORIGIN;
 if (publicOrigin && (new URL(publicOrigin).origin !== publicOrigin || !publicOrigin.startsWith('https://'))) {
@@ -46,7 +75,7 @@ export async function api(request, response, path) {
   const token = request.headers.cookie?.match(/(?:^|;\s*)undercover=([^;]+)/)?.[1];
   const now = Date.now();
   for (const [id, expires] of sessions) {
-    if (expires <= now) sessions.delete(id);
+    if (expires <= now) forget(id);
   }
   if (path === '/api/login' && request.method === 'POST') {
     const data = await body(request);
@@ -63,16 +92,20 @@ export async function api(request, response, path) {
     }
     failures = [];
     const next = randomBytes(32).toString('base64url');
-    sessions.delete(token);
+    forget(token);
     sessions.set(next, time + ttl * 1000);
     response.setHeader('Set-Cookie', cookie(next, ttl));
-    return json(response, 200);
+    return json(response, 200, { plan: await planStatus() });
   }
   if (!sessions.has(token)) return json(response, 401, { configured: Boolean(password) });
-  if (request.method === 'GET' && path === '/api/session') return json(response, 200);
+  if (request.method === 'GET' && path === '/api/session') return json(response, 200, { plan: await planStatus() });
+  if (request.method === 'POST' && path === '/api/words') {
+    return runJob(request, response, token, path, async (data, signal) => ({ items: await generate(data, signal) }));
+  }
   if (request.method === 'POST' && ['/api/logout', '/api/revoke'].includes(path)) {
-    if (path === '/api/revoke') sessions.clear();
-    else sessions.delete(token);
+    if (path === '/api/revoke') {
+      for (const id of sessions.keys()) forget(id);
+    } else forget(token);
     response.setHeader('Set-Cookie', cookie('', 0));
     return json(response, 200);
   }
