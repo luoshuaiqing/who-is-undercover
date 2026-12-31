@@ -270,3 +270,33 @@ select { min-height: 44px; font: inherit; border: 1px solid #584078; color: #fff
 #line-form button { height: 46px; }
 #controls .primary { margin-top: 12px; }
 .ballots p { color: #eee5ff; }
+.batch {
+  display: flex; align-items: center; text-align: left; gap: 11px;
+  margin-top: 7px; border: 1px solid #ae87ff50; border-radius: 16px; padding: 12px;
+  color: #d7bdff; background: #a380ff12;
+}
+.batch.success { color: #9ff0ce; border-color: #7ae6bb40; background: #68dab510; }
+.batch.failed { color: #ffafb6; border-color: #fb95954f; background: #ff7a8110; }
+.summary { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; flex: 1; }
+.batch strong { font-size: 14px; line-height: 1.55; }
+.batch .detail { flex: 0 0 100%; font-size: 13px; color: #ded4ee; line-height: 1.5; }
+.elapsed { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: #efe7ff; }
+.spinner, .outcome { flex: none; display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; }
+.spinner { border: 3px solid #c4a4ff44; border-top-color: #eacaff; border-right-color: var(--gold); animation: spin .85s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.outcome { font-weight: 850; font-size: 15px; border: 1px solid currentColor; line-height: 1; }
+.success .outcome { animation: pop .32s ease-out; }
+@keyframes pop { from { transform: scale(.65); } 70% { transform: scale(1.12); } }
+#refresh[aria-busy=true] { opacity: 1; color: var(--lilac); }
+#plan-info .batch { margin: 0; padding: 7px 11px; justify-content: center; }
+#plan-info .summary { justify-content: center; flex: initial; gap: 9px; }
+#plan-info .spinner, #plan-info .outcome { width: 17px; height: 17px; font-size: 12px; }
+#plan-info .batch strong { font-size: 13px; }
+#plan-info .detail { flex-basis: auto; }
+@media (max-height: 620px) {
+  .home:has(.batch) .art { width: min(70%, 24svh); }
+}
+@media (max-width: 360px) {
+  .batch { padding: 10px; gap: 8px; }
+  .batch strong, .batch .detail { font-size: 12px; }
+}

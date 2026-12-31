@@ -3,7 +3,8 @@ import { AITable } from './ai.js';
 import { discussion, castVotes } from './discussion.js';
 import { bots, editBots, playerOption, roster, showBots } from './bots.js';
 import { topicPicker, editTopics } from './filters.js';
-import { refreshSession, updateButton, ready, usageLink } from './owner.js';
+import { refreshSession, updateButton, ready, signedIn, usageLink } from './owner.js';
+import { feedback } from './refresh.js';
 import { available, draw, filter, loading, message, refill } from './words.js';
 import { holdToReveal } from './privacy.js';
 import { $, escapeText, face, icon, showDialog, shuffled } from './ui.js';
@@ -115,7 +116,7 @@ function setup() {
           ${playerOption(count)}
         </div>
         <button class="primary" id="start">开始游戏 ${icon('next')}</button>
-        <p id="plan-info"></p>
+        <p id="plan-info" role="status"></p>
       </div>
     </div>`;
   updateButton();
@@ -167,12 +168,14 @@ async function start() {
   if (needConnection()) return;
   if (!ready() || available(filter, true).length) return begin();
   const local = available(filter).length > 0;
-  showDialog('正在准备新题', `<p id="waiting">使用 ChatGPT 套餐，每批 20 组。${filter.topics.includes('最近热点') ? '正在联网核实热点，可能需要一两分钟。' : '首次准备通常需要几十秒。'} ${usageLink}</p>
+  showDialog('正在准备新题', `<p>使用 ChatGPT 套餐　${usageLink}</p><p id="waiting" role="status"></p>
     ${local ? '<button class="primary" id="local">先用本地题库</button>' : ''}`);
   const waiting = $('#waiting');
   const dialog = $('dialog');
   if (local) $('#local').onclick = () => { dialog.close(); begin(); };
-  await refill(filter);
+  const pending = refill(filter);
+  waiting.innerHTML = feedback(filter);
+  await pending;
   if (!dialog.open || !waiting.isConnected) return;
   if (available(filter, true).length) {
     dialog.close();
@@ -181,7 +184,6 @@ async function start() {
   }
   $('dialog h2').textContent = '暂时没有新题';
   waiting.textContent = message;
-  waiting.insertAdjacentHTML('beforeend', '　' + usageLink);
   const retry = document.createElement('button');
   retry.className = 'pill';
   retry.textContent = '调整题库';
@@ -456,14 +458,17 @@ function end(winner, note = '') {
 }
 
 function showStock() {
+  const waiting = $('#waiting');
+  if (waiting && loading) waiting.innerHTML = feedback(filter);
   const notice = $('#plan-info');
-  if (!notice || !ready()) return;
-  if (loading) notice.textContent = 'ChatGPT 备题中 · 可以先玩现有题目';
-  else if (message) notice.textContent = message;
+  if (!notice || !signedIn()) return;
+  const status = feedback(filter, true);
+  if (status) notice.innerHTML = status;
 }
 
 window.addEventListener('inventorychange', showStock);
 window.addEventListener('sessionchange', showBots);
+window.addEventListener('sessionchange', showStock);
 setup();
 async function prepareOffline() {
   if (location.protocol === 'file:') return;
