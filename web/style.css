@@ -300,3 +300,50 @@ select { min-height: 44px; font: inherit; border: 1px solid #584078; color: #fff
   .batch { padding: 10px; gap: 8px; }
   .batch strong, .batch .detail { font-size: 12px; }
 }
+
+.listen-cat { width: min(26vw, 15svh); transform: rotate(-7deg); animation: float 4s infinite ease-in-out; }
+.privacy { border: 1px solid var(--edge); padding: 18px; background: var(--panel); border-radius: 22px; text-align: left; }
+.privacy p { font-size: 15px; }
+.privacy p + p { margin-top: 12px; }
+#device { color: #ffca8f; }
+#mic:empty, #draft:empty, #controls:empty { display: none; }
+#mic:not(:empty) {
+  position: sticky; top: max(6px, env(safe-area-inset-top)); z-index: 1; display: flex; align-items: center;
+  padding: 6px 6px 6px 14px; gap: 6px; width: 100%; border-radius: 24px;
+  border: 1px solid #81e8b945; background: #201c35; box-shadow: 0 5px 14px #07051740;
+}
+#mic strong { color: #9cecce; font-size: 13px; margin-right: auto; }
+#mic strong::before { content: ''; display: inline-block; background: currentColor; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+#mic .pill { min-height: 40px; font-size: 14px; padding-inline: 12px; flex-shrink: 0; }
+#mic p { flex: 1; text-align: left; }
+#quiet { background: #85dbb715; color: #b2ffdb; }
+#draft { width: 100%; text-align: left; font-size: 16px; color: #ddc6ff; border-left: 3px solid var(--lilac); padding: 2px 10px; overflow-wrap: anywhere; max-height: 80px; overflow-y: auto; }
+#mic:not(:empty) ~ #captions { max-height: min(33svh, 350px); }
+.corrections { display: grid; gap: 12px; margin-top: 18px; }
+.corrections label { display: grid; font-size: 14px; gap: 5px; }
+.corrections select { font-size: 16px; appearance: none; height: 44px; }
+.corrections label:has(select) { position: relative; }
+.corrections label:has(select)::after { content: '⌄'; position: absolute; bottom: 12px; right: 14px; pointer-events: none; color: var(--lilac); }
+#mute { margin-top: 14px; width: 100%; }
+#captions.more { mask-image: linear-gradient(transparent, black 20px); }
+#mic strong { overflow-wrap: anywhere; }
+.wave { display: inline-flex; gap: 3px; height: 18px; align-items: center; vertical-align: middle; margin-left: 5px; color: var(--gold); }
+.wave i { width: 3px; height: 14px; border-radius: 2px; background: currentColor; animation: pulse .6s ease-in-out infinite alternate; }
+.wave i:nth-child(2n) { animation-delay: -.32s; height: 19px; }
+.wave i:nth-child(3n) { animation-delay: -.18s; }
+@keyframes pulse { 0% { transform: scaleY(.22); } 100% { transform: scaleY(1); } }
+.sequence .current .pet { animation: nod 1.5s ease-in-out infinite; }
+@media (max-width: 360px) {
+  #mic:not(:empty) { padding-left: 9px; gap: 4px; }
+  #mic strong, #mic .pill { font-size: 12px; }
+  #mic .pill { padding-inline: 9px; }
+  .privacy { padding: 12px; }
+  .privacy p { font-size: 14px; }
+}
+@media (max-height: 710px) {
+  .listen-cat { width: 58px; }
+  #mic:not(:empty) ~ #captions { max-height: 25svh; }
+  #turn { min-height: 54px; }
+  .play:has(#mic) { padding-block: 6px; }
+  #controls .primary { min-height: 46px; margin-top: 7px; }
+}

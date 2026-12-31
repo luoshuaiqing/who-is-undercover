@@ -81,7 +81,13 @@ globalThis.fetch = async (input, options) => {
         if (context.action === 'vote') data.vote = process.env.INVALID_VOTE ? context.self : context.candidates?.[0];
         if (context.action === 'guess') data.guess = process.env.GUESS || '北极星';
         if (process.env.LEAK) data.text = '就是 ' + context.card.word + '！';
-        const output = [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(data) }] }];
+        const field = ['vote','guess'].includes(context.action) ? context.action : 'text';
+        const format = input.text?.format;
+        const constrained = format?.type === 'json_schema' && format.strict &&
+          format.schema.additionalProperties === false && format.schema.required.join() === field &&
+          format.schema.properties[field].type === (field === 'vote' ? 'integer' : 'string');
+        const text = process.env.NATURAL_REPLY && !constrained ? String(data[field]) : JSON.stringify({ [field]: data[field] });
+        const output = [{ type: 'message', content: [{ type: 'output_text', text }] }];
         return new Response('data: ' + JSON.stringify({ type: 'response.completed', response: { output } }) + '\n\n');
       }
       if (process.env.SLOW_WORDS) await new Promise(resolve => setTimeout(resolve, 1700));
