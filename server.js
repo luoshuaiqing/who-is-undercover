@@ -1,3 +1,4 @@
+import { api, json } from './access.js';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
@@ -24,7 +25,14 @@ files.set('/worker.js', `const version="${version}", assets=${JSON.stringify(ass
   + await readFile(new URL('./worker.js', import.meta.url), 'utf8'));
 
 createServer((request, response) => {
+  response.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'");
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('Referrer-Policy', 'no-referrer');
   const path = request.url.split('?')[0];
+  if (path.startsWith('/api/')) {
+    api(request, response, path).catch(() => json(response, 500));
+    return;
+  }
   const file = path === '/' ? '/index.html' : path;
   if (request.method === 'GET' && files.has(file)) {
     response.writeHead(200, { 'Content-Type': types[extname(file)], 'Cache-Control': 'no-cache' });

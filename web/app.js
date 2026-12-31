@@ -1,4 +1,5 @@
 import { topicPicker, editTopics } from './filters.js';
+import { refreshSession, updateButton } from './owner.js';
 import { draw } from './words.js';
 import { holdToReveal } from './privacy.js';
 import { $, escapeText, face, icon, showDialog, shuffled } from './ui.js';
@@ -71,7 +72,7 @@ function setup() {
   main.className = 'home';
   main.innerHTML = `
     <header>
-      <div class="brand"><img src="/cat.svg" alt="">卧底派对</div>
+      <div id="account"></div>
       <span class="availability">离线可玩</span>
       <button id="help" class="pill">${icon('help')} 玩法</button>
     </header>
@@ -104,6 +105,7 @@ function setup() {
         <button class="primary" id="start">开始游戏 ${icon('next')}</button>
       </div>
     </div>`;
+  updateButton();
   $('#help').onclick = () => showDialog('怎么玩？', `
     <h3>01　传手机看词</h3><p>按座位依次看自己的词。大多数人拿到相同的词，卧底拿到另一个相近的词，白板没有词。</p>
     <h3>02　轮流描述</h3><p>按顺时针描述自己的词，不能直接说出答案。听听谁和大家说的不太一样。</p>
@@ -339,3 +341,5 @@ async function prepareOffline() {
   }
 }
 prepareOffline();
+refreshSession();
+window.addEventListener('online', refreshSession);
