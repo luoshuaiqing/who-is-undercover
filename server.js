@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
 import { extname } from 'node:path';
 
 const types = {
@@ -7,18 +8,28 @@ const types = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json',
 };
 
-createServer(async (request, response) => {
+// Only the public game shell is eligible for offline storage.
+const files = new Map();
+const hash = createHash('sha256');
+const directory = new URL('./web/', import.meta.url);
+for (const name of (await readdir(directory)).sort()) {
+  if (!types[extname(name)] || !/^[\w-]+\.[a-z]+$/.test(name)) continue;
+  const bytes = await readFile(new URL(name, directory));
+  files.set('/' + name, bytes);
+  hash.update(name).update(bytes);
+}
+const assets = [...files.keys()].map(path => path === '/index.html' ? '/' : path);
+const version = hash.digest('hex');
+files.set('/worker.js', `const version="${version}", assets=${JSON.stringify(assets)};\n`
+  + await readFile(new URL('./worker.js', import.meta.url), 'utf8'));
+
+createServer((request, response) => {
   const path = request.url.split('?')[0];
   const file = path === '/' ? '/index.html' : path;
-  const type = types[extname(file)];
-  if (request.method === 'GET' && type && /^\/[\w-]+\.[a-z]+$/.test(file)) {
-    try {
-      const data = await readFile(new URL('./web' + file, import.meta.url));
-      response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' }).end(data);
-      return;
-    } catch (error) {
-      if (error.code !== 'ENOENT') console.error(error.code);
-    }
+  if (request.method === 'GET' && files.has(file)) {
+    response.writeHead(200, { 'Content-Type': types[extname(file)], 'Cache-Control': 'no-cache' });
+    response.end(files.get(file));
+    return;
   }
   response.writeHead(404).end();
 }).listen(Number(process.env.PORT || 4173), '127.0.0.1', function () {
