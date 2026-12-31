@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
-export async function server(options = {}) {
+export async function server(options = {}, entrypoint = 'server.js') {
   // Do not inherit real subscription or password settings.
-  const proc = spawn(process.execPath, ['server.js'], {
+  const proc = spawn(process.execPath, [entrypoint], {
     env: { PORT: '0', ...options },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
