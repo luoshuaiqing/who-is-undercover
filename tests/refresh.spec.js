@@ -115,3 +115,22 @@ test('关闭弹窗后断网，首页结束计时并告知失败，不重复发�
   await expect(page.getByRole('progressbar')).toHaveCount(0);
   expect(calls).toBe(1);
 });
+
+test('内置题对调顺序后不计入新增，题库和首页显示相同的实际新增数量', async ({ page, online }) => {
+  await page.route('**/api/words', async route => {
+    const response = await route.fetch();
+    const { items } = await response.json();
+    items[0].cards = [['Claude', '一款对话助手。'], ['ChatGPT', '一款智能聊天工具。']];
+    await route.fulfill({ response, json: { items } });
+  });
+  await click(page, '设置题库');
+  await click(page, 'AI 科技圈');
+  const modal = page.getByRole('dialog');
+  await expect(modal).toContainText('还可玩 6 组');
+  await click(page, '刷新 20 组');
+  await expect(modal).toContainText('还可玩 25 组');
+  await expect(modal).toContainText('已新增 19 组');
+  await click(page, '完成');
+  await expect(page.getByRole('main')).toContainText('已新增 19 组');
+  expect((await online.requests()).filter(req => req.body)).toHaveLength(1);
+});

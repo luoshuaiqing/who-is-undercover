@@ -71,12 +71,8 @@ async function prepare(selection) {
   try {
     const { ok, result } = await call('words', selection, controller.signal);
     if (!ok) { message = planMessage(result.error); return; }
-    const incoming = result.items.filter(validItem);
-    const old = new Set(generated.filter(item => item.custom === selection.custom &&
-      (!selection.topics.length || selection.topics.includes(item.topic)) &&
-      (item.level === selection.level || selection.level === '随机')).map(key));
-    const used = new Set(recent);
-    const fresh = incoming.filter(item => !used.has(key(item)) && !old.has(key(item)));
+    const used = new Set([...recent, ...available(selection).map(key)]);
+    const fresh = result.items.filter(item => validItem(item) && !used.has(key(item)));
     if (!fresh.length) { message = planMessage('empty'); return; }
     generated = fresh.concat(generated).slice(0, 500);
     batch.added = fresh.length;
