@@ -1,0 +1,5 @@
+No session GET /api/session → 401 no-store
+Bad password POST /api/login → 401 no-store
+Signed in GET /api/session → 200 no-store
+Revoking POST /api/revoke → 200 no-store
+Revoked GET /api/session → 401 no-store
